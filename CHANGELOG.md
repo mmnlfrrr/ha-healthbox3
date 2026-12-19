@@ -455,6 +455,14 @@ on an active API key.
 
 ### Fixed
 
+- **No more `DeviceInfo` deprecation warnings at startup on Home
+  Assistant 2026.12 and later.** Home Assistant logged four warnings
+  naming this integration on every start - setting the unit device's
+  `connections`, `configuration_url` and `sw_version` as dictionary keys,
+  and unpacking it like a dictionary - and those would have stopped
+  working in Home Assistant 2027.12. The unit's device entry is the same
+  as before: same identifiers, same entities, nothing recreated. Older
+  Home Assistant releases keep working too.
 - **`Internet connection` no longer reads "disconnected" on a unit wired
   over Ethernet.** The figure comes from
   `/renson_core/v1/wifi/client/status`, which describes the Wi-Fi

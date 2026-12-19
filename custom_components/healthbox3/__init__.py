@@ -17,7 +17,7 @@ from .coordinator import (
     is_wired,
     scan_interval,
 )
-from .entity import unit_device_info
+from .entity import unit_device_fields
 from .icon_set import async_register as async_register_icon_set
 
 # Unique-id suffixes of the unit sensors dropped in favour of the fields
@@ -87,7 +87,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: Healthbox3ConfigEntry) -
     # guaranteed rather than inferred from the platform list.
     coordinator.unit_device_id = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
-        **unit_device_info(coordinator, coordinator.data.healthbox.serial),
+        **unit_device_fields(coordinator, coordinator.data.healthbox.serial),
     ).id
 
     _async_prune_entities(hass, entry, coordinator)

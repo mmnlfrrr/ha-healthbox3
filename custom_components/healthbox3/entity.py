@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import (
@@ -172,7 +173,27 @@ def async_setup_when(
 def unit_device_info(
     coordinator: Healthbox3DataUpdateCoordinator, serial: str
 ) -> DeviceInfo:
-    """Build the device entry for the unit itself.
+    """Build the device entry for the unit itself, for its entities.
+
+    The fields come from unit_device_fields below; see there. The ignore
+    is for the TypedDict that DeviceInfo still is before Home Assistant
+    2026.12, which mypy won't build from a plain dict; from 2026.12 it is
+    a dataclass, and the ignore goes unused.
+    """
+    return DeviceInfo(**unit_device_fields(coordinator, serial))  # type: ignore[typeddict-item,unused-ignore]
+
+
+def unit_device_fields(
+    coordinator: Healthbox3DataUpdateCoordinator, serial: str
+) -> dict[str, Any]:
+    """Return the fields of the unit's device entry, as a plain dict.
+
+    A plain dict rather than a DeviceInfo, and built whole rather than
+    filled in afterwards: Home Assistant 2026.12 turned DeviceInfo from a
+    TypedDict into a dataclass, and deprecated both setting its keys and
+    unpacking it into `async_get_or_create`. Older releases, which the
+    minimum version in hacs.json still covers, have no attributes to set
+    and no `as_dict()` to unpack. A dict unpacks the same way on both.
 
     Public because async_setup_entry creates this device up front, before
     any platform, so that its registry id exists for the rooms to point
@@ -199,22 +220,22 @@ def unit_device_info(
     human-readable "Healthbox 3.0" it has always been.
     """
     info = coordinator.data.global_info
-    device = DeviceInfo(
-        identifiers={(DOMAIN, serial)},
-        manufacturer="Renson",
-        model="Healthbox 3.0",
-        model_id=DEVICE_TYPE,
-        name=UNIT_DEVICE_NAME,
-        serial_number=serial,
-    )
+    fields: dict[str, Any] = {
+        "identifiers": {(DOMAIN, serial)},
+        "manufacturer": "Renson",
+        "model": "Healthbox 3.0",
+        "model_id": DEVICE_TYPE,
+        "name": UNIT_DEVICE_NAME,
+        "serial_number": serial,
+    }
     if info is None:
-        return device
+        return fields
     if info.mac:
-        device["connections"] = {(CONNECTION_NETWORK_MAC, format_mac(info.mac))}
+        fields["connections"] = {(CONNECTION_NETWORK_MAC, format_mac(info.mac))}
     if info.ip:
-        device["configuration_url"] = f"http://{info.ip}"
-    device["sw_version"] = info.firmware_version
-    return device
+        fields["configuration_url"] = f"http://{info.ip}"
+    fields["sw_version"] = info.firmware_version
+    return fields
 
 
 def _room_device(
