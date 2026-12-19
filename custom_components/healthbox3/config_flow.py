@@ -5,9 +5,19 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 import logging
-from typing import Any, override
+from typing import TYPE_CHECKING, Any, override
 
-import voluptuous as vol
+# Home Assistant 2026.9 replaced voluptuous with probatio, and installs
+# probatio under the voluptuous name at startup, so this import resolves
+# to whichever the running release uses: probatio from 2026.9, the real
+# voluptuous on 2026.7 and 2026.8, which hacs.json still allows and which
+# have no probatio to import. Only the type checker needs telling, since
+# it sees the two as unrelated packages and the flow helpers now expect a
+# probatio schema.
+if TYPE_CHECKING:
+    import probatio as vol
+else:
+    import voluptuous as vol
 
 from homeassistant.config_entries import (
     ConfigEntry,
