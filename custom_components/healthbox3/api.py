@@ -928,11 +928,23 @@ def _parse_sensors(raw: list[dict[str, Any]] | None) -> list[Sensor]:
     ]
 
 
+def _room_name(raw: Any) -> str:
+    """Return a room name with its whitespace tidied.
+
+    The name is whatever was typed into Renson's app, stray spaces
+    included, and it ends up inside the device name ("Healthbox - {room}")
+    and every entity name built on it - so " Toilettes" showed as
+    "Healthbox -  Toilettes". Leading and trailing whitespace goes, and
+    runs of it collapse to one space.
+    """
+    return " ".join(str(raw).split())
+
+
 def _parse_v1_data(raw: dict[str, Any]) -> HealthboxData:
     rooms = [
         Room(
             id=r["id"],
-            name=r["name"],
+            name=_room_name(r["name"]),
             type=r["type"],
             parameters=_parse_parameters(r.get("parameter")),
             actuators=_parse_actuators(r.get("actuator")),
@@ -954,7 +966,7 @@ def _parse_v2_data(raw: dict[str, Any]) -> HealthboxData:
     rooms = [
         Room(
             id=int(room_id),
-            name=r["name"],
+            name=_room_name(r["name"]),
             type=r["type"],
             parameters=_parse_parameters(r.get("parameter")),
             actuators=_parse_actuators(r.get("actuator")),

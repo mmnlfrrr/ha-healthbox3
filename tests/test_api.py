@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 
 import pytest
@@ -1110,3 +1111,15 @@ def test_a_populated_pressure_block_is_published_unchanged():
     assert device.pressure_total == 61.76
     assert device.pressure_exhaust == 27.56
     assert device.valve_pressure == {1: 34.2, 2: 19.5}
+
+
+@pytest.mark.parametrize("parse", ["_parse_v1_data", "_parse_v2_data"])
+def test_room_names_have_stray_whitespace_tidied(parse, v1_data_raw, v2_data_raw):
+    """A room name typed with stray spaces must not double them in names."""
+    raw = copy.deepcopy(v1_data_raw if parse == "_parse_v1_data" else v2_data_raw)
+    rooms = raw["room"] if isinstance(raw["room"], list) else list(raw["room"].values())
+    rooms[0]["name"] = " Toilettes  du   haut "
+
+    data = getattr(api_mod, parse)(raw)
+
+    assert data.rooms[0].name == "Toilettes du haut"

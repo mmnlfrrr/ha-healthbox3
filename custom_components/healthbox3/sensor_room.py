@@ -72,6 +72,11 @@ class RoomSensorMeta:
     device_class: SensorDeviceClass | None
     native_unit_of_measurement: str | None
     suggested_display_precision: int
+    # Decimals the published value itself is rounded to, or None to pass
+    # it through as the device sends it. suggested_display_precision only
+    # shapes the frontend's own formatting; templates, the history export
+    # and cards that read the raw state still get every digit.
+    round_digits: int | None = None
 
 
 ROOM_SENSOR_META: dict[str, RoomSensorMeta] = {
@@ -87,7 +92,11 @@ ROOM_SENSOR_META: dict[str, RoomSensorMeta] = {
         parameter_keys=("humidity",),
         device_class=SensorDeviceClass.HUMIDITY,
         native_unit_of_measurement=PERCENTAGE,
-        suggested_display_precision=0,
+        suggested_display_precision=1,
+        # The device sends values like 43.1250476844434 - far more digits
+        # than a humidity sensor resolves, and all of them ended up in the
+        # state, the recorder and every template reading it.
+        round_digits=1,
     ),
     SENSOR_TYPE_CO2: RoomSensorMeta(
         translation_key="room_co2",
@@ -359,7 +368,14 @@ class Healthbox3RoomSensor(Healthbox3Entity, SensorEntity):
             return None
         for key in self._meta.parameter_keys:
             if key in sensor.parameters:
-                return sensor.parameters[key].value
+                value = sensor.parameters[key].value
+                if (
+                    self._meta.round_digits is not None
+                    and isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                ):
+                    return round(value, self._meta.round_digits)
+                return value
         return None
 
     @property
