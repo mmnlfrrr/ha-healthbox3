@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Room humidity is published with one decimal.** The device reports
+  humidity with a dozen or more decimals (`43.1250476844434 %`), and
+  every one of them reached the state - so templates, the history
+  export and any card reading the raw value showed them all, and the
+  recorder stored them. The value is now rounded to 0.1 %, and shown
+  with one decimal by default. Same entities, same history.
+- **No more double space in room device names.** A room name entered
+  in Renson's app with a stray leading or trailing space - or two
+  spaces in a row - was carried as-is into the device name, giving
+  `Healthbox -  Toilettes`. Room names are now tidied when read, so the
+  device name follows on the next start, unless you renamed the device
+  yourself. Entity ids are unchanged.
+
 ## [0.3.4] - 2026-12-19
 
 ### Changed

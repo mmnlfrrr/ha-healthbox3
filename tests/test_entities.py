@@ -11,6 +11,8 @@ from homeassistant.const import (
     UnitOfVolumeFlowRate,
 )
 
+from custom_components.healthbox3 import api as api_mod
+
 from .conftest import setup_integration
 
 # The device name ("Healthbox 3.0" in both fixtures) becomes an entity_id
@@ -644,3 +646,27 @@ async def test_every_physical_reading_can_be_shown_in_another_unit(
     # All three of the categories Renson's own screen offers are present,
     # so this cannot quietly pass by finding nothing to check.
     assert seen == convertible
+
+
+async def test_room_humidity_is_rounded_to_one_decimal(
+    hass, mock_api_client, v2_data_raw, boost_status
+):
+    """The device sends humidity with ~13 decimals; the state carries one."""
+    raw = copy.deepcopy(v2_data_raw)
+    toilet = raw["room"]["1"]
+    humidity = next(
+        s for s in toilet["sensor"] if s["type"] == "indoor relative humidity"
+    )
+    humidity["parameter"]["humidity"]["value"] = 43.1250476844434
+    data = api_mod._parse_v2_data(raw)
+    await setup_integration(
+        hass,
+        mock_api_client,
+        serial=data.serial,
+        healthbox_data=data,
+        boost_status=boost_status,
+    )
+
+    state = hass.states.get("sensor.healthbox_toilet_humidity")
+    assert state is not None
+    assert state.state == "43.1"
