@@ -1,2 +1,6 @@
 homeassistant>=2026.7
 pytest-homeassistant-custom-component>=0.13.375
+# habluetooth 10 (2026-12-20) dropped util.recover_adapter, which the test
+# plugin's session-wide Bluetooth mock patches - every test errors in setup
+# before running. Lift once the plugin follows.
+habluetooth<10
