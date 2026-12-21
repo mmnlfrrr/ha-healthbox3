@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-21
+
 ### Changed
 
 - **Every numeric reading is published at a useful precision.** The
@@ -871,7 +873,8 @@ on an active API key.
   at this repository would turn ten working links into ten broken ones.
 -->
 
-[Unreleased]: https://github.com/mmnlfrrr/ha-healthbox3/compare/0.3.5...master
+[Unreleased]: https://github.com/mmnlfrrr/ha-healthbox3/compare/0.3.6...master
+[0.3.6]: https://github.com/mmnlfrrr/ha-healthbox3/compare/0.3.5...0.3.6
 [0.3.5]: https://github.com/mmnlfrrr/ha-healthbox3/compare/0.3.4...0.3.5
 [0.3.4]: https://github.com/mmnlfrrr/ha-healthbox3/compare/df843cf...0.3.4
 [0.3.3]: https://github.com/TrojanHorsePower/ha-healthbox3/compare/0.3.2...0.3.3
