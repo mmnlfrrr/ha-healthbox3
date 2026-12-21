@@ -77,6 +77,9 @@ class DeviceSensorMeta:
     # Decimals the published value is rounded to - see api.round_reading.
     round_digits: int
     entity_category: EntityCategory | None = None
+    # False for a constant of the installation rather than a reading: off
+    # by default on a new install, untouched on an existing one.
+    enabled_default: bool = True
 
 
 # Power first: it's the reason most people want this endpoint at all (see
@@ -148,6 +151,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         suggested_display_precision=1,
         round_digits=2,
         entity_category=EntityCategory.DIAGNOSTIC,
+        enabled_default=False,
     ),
     DeviceSensorMeta(
         translation_key="network_leak",
@@ -157,6 +161,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         suggested_display_precision=2,
         round_digits=2,
         entity_category=EntityCategory.DIAGNOSTIC,
+        enabled_default=False,
     ),
 )
 
@@ -338,6 +343,11 @@ class _Healthbox3ModelledPressureSensor(Healthbox3Entity, SensorEntity):
     _attr_device_class = SensorDeviceClass.PRESSURE
     _attr_native_unit_of_measurement = UnitOfPressure.PA
     _attr_suggested_display_precision = 1
+    # Both are properties of the ducts at nominal flow, constant between
+    # recalibrations: diagnostic, and off by default on a new install
+    # (Home Assistant applies that only on first registration).
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
     _unique_id_suffix: str
 
     def __init__(
@@ -372,7 +382,6 @@ class Healthbox3ExhaustPressureSensor(_Healthbox3ModelledPressureSensor):
     """Pressure drop across the exhaust duct at nominal flow, in Pa."""
 
     _attr_translation_key = "exhaust_pressure"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _unique_id_suffix = "exhaust_pressure"
 
     @property
@@ -496,6 +505,7 @@ class Healthbox3DeviceSensor(Healthbox3Entity, SensorEntity):
         self._attr_native_unit_of_measurement = meta.native_unit_of_measurement
         self._attr_suggested_display_precision = meta.suggested_display_precision
         self._attr_entity_category = meta.entity_category
+        self._attr_entity_registry_enabled_default = meta.enabled_default
         self._attr_unique_id = f"{serial}_{meta.translation_key}"
 
     @property

@@ -17,7 +17,7 @@ import logging
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.const import STATE_ON
+from homeassistant.const import STATE_ON, EntityCategory
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from custom_components.healthbox3 import api as api_mod
@@ -50,6 +50,7 @@ def _unit_device_entry(hass, entry, serial):
     return None
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_device_sensors_report_telemetry(
     hass, mock_api_client, v2_data, boost_status, device_telemetry
 ):
@@ -140,6 +141,7 @@ async def test_room_airflow_rate_and_nominal_report_absolute_values(
     assert float(nominal.state) == pytest.approx(30.0)
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_room_duct_sensors_map_through_the_valve_port(
     hass, mock_api_client, v2_data, boost_status, device_telemetry
 ):
@@ -291,6 +293,7 @@ async def test_unit_device_omits_network_details_without_global_info(
     assert device.model_id == "HEALTHBOX3"
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_room_symbol_prefers_the_device_icon_over_the_room_type(
     hass, mock_api_client, v2_data, boost_status
 ):
@@ -312,6 +315,7 @@ async def test_room_symbol_prefers_the_device_icon_over_the_room_type(
     assert _state(hass, "sensor", v2_data.serial, "room5_symbol").state == "BedRoom"
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_room_symbol_sensor_carries_rensons_pictogram(
     hass, mock_api_client, v2_data, boost_status
 ):
@@ -340,6 +344,7 @@ async def test_room_symbol_sensor_carries_rensons_pictogram(
     )
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_room_symbol_sensor_falls_back_for_an_unknown_symbol(
     hass, mock_api_client, v2_data, boost_status
 ):
@@ -364,6 +369,7 @@ async def test_room_symbol_sensor_falls_back_for_an_unknown_symbol(
     assert state.attributes["icon"] == "healthbox:house"
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_legislation_code_sensor_created_only_for_rooms_that_report_one(
     hass, mock_api_client, v2_data, boost_status
 ):
@@ -393,6 +399,7 @@ async def test_legislation_code_sensor_created_only_for_rooms_that_report_one(
     assert _state(hass, "sensor", coded.serial, "room3_legislation_code") is None
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_valve_port_sensor_reports_the_wired_port_not_the_room_id(
     hass, mock_api_client, v2_data, boost_status, device_telemetry
 ):
@@ -415,6 +422,7 @@ async def test_valve_port_sensor_reports_the_wired_port_not_the_room_id(
     assert _state(hass, "sensor", rewired.serial, "room1_valve_port").state == "6"
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_valve_port_sensor_does_not_need_the_duct_model(
     hass, mock_api_client, v2_data, boost_status
 ):
@@ -1006,6 +1014,7 @@ async def test_internet_is_reported_on_a_wifi_unit(
     assert state.state == STATE_ON
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_the_pressures_are_modelled_from_the_conductances(
     hass, mock_api_client, v2_data, boost_status, device_telemetry
 ):
@@ -1048,6 +1057,7 @@ async def test_the_pressures_are_modelled_from_the_conductances(
     assert float(total.state) == pytest.approx(float(exhaust.state) + max(branches))
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_the_pressures_are_unavailable_without_the_duct_model(
     hass, mock_api_client, v2_data, boost_status
 ):
@@ -1067,3 +1077,53 @@ async def test_the_pressures_are_unavailable_without_the_duct_model(
         state = _state(hass, "sensor", v2_data.serial, suffix)
         assert state is not None
         assert state.state == "unavailable"
+
+
+async def test_installation_constants_are_diagnostic_and_off_by_default(
+    hass, mock_api_client, v2_data, boost_status, device_telemetry
+):
+    """Constants of the installation are registered, but disabled.
+
+    Only on first registration: Home Assistant never re-applies a
+    default to an entity already in the registry, so an existing install
+    keeps them as they were.
+    """
+    # The fixture reports no regulatory code; give room 1 one, so that
+    # entity is created at all.
+    data = copy.deepcopy(v2_data)
+    next(r for r in data.rooms if r.id == 1).parameters["legislation_code"] = (
+        api_mod.Parameter(value="C22")
+    )
+    await setup_integration(
+        hass,
+        mock_api_client,
+        serial=data.serial,
+        healthbox_data=data,
+        boost_status=boost_status,
+        device=device_telemetry,
+    )
+
+    registry = er.async_get(hass)
+    serial = v2_data.serial
+    for suffix in (
+        "room1_symbol",
+        "room1_legislation_code",
+        "room1_valve_port",
+        "room1_conductance",
+        "room1_valve_pressure",
+        "network_pressure",
+        "exhaust_pressure",
+        "outlet_conductance",
+        "network_leak",
+    ):
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{serial}_{suffix}")
+        assert entity_id is not None, f"{suffix} was not registered"
+        entry = registry.async_get(entity_id)
+        assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION, suffix
+        assert entry.entity_category is EntityCategory.DIAGNOSTIC, suffix
+        assert hass.states.get(entity_id) is None, suffix
+
+    # Live readings next to them stay enabled.
+    for suffix in ("device_power", "room1_airflow_rate"):
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{serial}_{suffix}")
+        assert hass.states.get(entity_id) is not None, suffix

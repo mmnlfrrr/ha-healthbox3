@@ -233,20 +233,20 @@ v1-only functionality and prompted you to reauthenticate with a new key.
 | `sensor` | `Fan power` | The fan's own power draw, lower than `Power` - requires an active API key |
 | `sensor` | `Fan airflow` | Total airflow through the fan, m³/h - requires an active API key |
 | `sensor` | `Fan speed` | Fan speed in rpm - requires an active API key |
-| `sensor` | `Duct network pressure` | Total pressure across the duct network, Pa - requires an active API key |
+| `sensor` | `Duct network pressure` | Total pressure across the duct network, Pa - diagnostic entity, **disabled by default** (see below), requires an active API key |
 | `sensor` | `Fan voltage` | Fan supply voltage - diagnostic entity, requires an active API key |
 | `sensor` | `Fan pressure` | Pressure measured at the fan, Pa - diagnostic entity, requires an active API key |
-| `sensor` | `Exhaust pressure` | Pressure at the exhaust, Pa - diagnostic entity, requires an active API key |
-| `sensor` | `Outlet conductance` | The duct model's outlet conductance - diagnostic entity, requires an active API key |
-| `sensor` | `Network leakage` | The duct model's estimated leakage conductance - diagnostic entity, requires an active API key; see [Duct model](#duct-model) |
+| `sensor` | `Exhaust pressure` | Pressure at the exhaust, Pa - diagnostic entity, **disabled by default** (see below), requires an active API key |
+| `sensor` | `Outlet conductance` | The duct model's outlet conductance - diagnostic entity, **disabled by default** (see below), requires an active API key |
+| `sensor` | `Network leakage` | The duct model's estimated leakage conductance - diagnostic entity, **disabled by default** (see below), requires an active API key; see [Duct model](#duct-model) |
 | `sensor` | `<room> Airflow rate` | That room's current airflow in m³/h (the absolute counterpart to `<room> Airflow`'s percentage) |
 | `sensor` | `<room> Boost ends` | When that room's running boost stops, as a timestamp - Home Assistant renders it as a live countdown ("in 15 minutes"). Unknown while no boost is running |
 | `sensor` | `<room> Nominal airflow` | That room's rated reference airflow in m³/h - diagnostic entity |
-| `sensor` | `<room> Valve pressure` | Differential pressure across that room's valve, Pa - diagnostic entity, requires an active API key |
-| `sensor` | `<room> Duct conductance` | That room's duct conductance - diagnostic entity, requires an active API key; see [Duct model](#duct-model) |
-| `sensor` | `<room> Valve port` | Which collector port on the unit that room's valve is wired to - the number printed next to the port, and what the [dashboard card](#dashboard-card) places rooms by - diagnostic entity |
-| `sensor` | `<room> Legislation code` | The regulatory code the installer assigned to that outlet (C16, C22...). Which codes exist depends on the country, so the raw value is shown as-is - diagnostic entity |
-| `sensor` | `<room> Room symbol` | The pictogram Renson's own app uses for that room, drawn with Renson's own icon - diagnostic entity |
+| `sensor` | `<room> Valve pressure` | Differential pressure across that room's valve, Pa - diagnostic entity, **disabled by default** (see below), requires an active API key |
+| `sensor` | `<room> Duct conductance` | That room's duct conductance - diagnostic entity, **disabled by default** (see below), requires an active API key; see [Duct model](#duct-model) |
+| `sensor` | `<room> Valve port` | Which collector port on the unit that room's valve is wired to - the number printed next to the port, and what the [dashboard card](#dashboard-card) places rooms by - diagnostic entity, **disabled by default** (see below) |
+| `sensor` | `<room> Legislation code` | The regulatory code the installer assigned to that outlet (C16, C22...). Which codes exist depends on the country, so the raw value is shown as-is - diagnostic entity, **disabled by default** (see below) |
+| `sensor` | `<room> Room symbol` | The pictogram Renson's own app uses for that room, drawn with Renson's own icon - diagnostic entity, **disabled by default** (see below) |
 | `sensor` | `Wi-Fi status` | The device's Wi-Fi client status, with SSID as an attribute. **Not created on a unit attached over Ethernet**, where it could only ever report an idle radio - diagnostic entity, requires an active API key |
 | `binary_sensor` | `Problem` | On while the device reports any error - the boolean companion to `Device errors`, requires an active API key |
 | `binary_sensor` | `Advanced API access` | Whether privileged (v2) access is currently working - diagnostic entity, always created |
@@ -262,6 +262,17 @@ v1-only functionality and prompted you to reauthenticate with a new key.
 | `number` | `Silent reduction` | Ventilation reduction while the silent schedule is active, 5-25% - requires an active API key |
 | `time` | `Silent start time` | Time of day the silent schedule starts, applied to every day of the week - requires an active API key, see [Known limitations](#known-limitations) |
 | `time` | `Silent stop time` | Time of day the silent schedule stops, applied to every day of the week - requires an active API key, see [Known limitations](#known-limitations) |
+
+**Disabled by default:** the installation constants - each room's symbol,
+legislation code, valve port, valve pressure and duct conductance, and the
+unit's duct network pressure, exhaust pressure, outlet conductance and
+network leakage - describe how the unit was installed and calibrated, and
+do not move between recalibrations. On a new installation they are
+registered but disabled; enable any of them from its entity settings.
+An installation set up before 0.3.6 keeps them enabled. The
+dashboard card does not need them: it reads the installation's layout
+directly, and only leaves out the regulatory code while that entity is
+disabled.
 
 ### Devices and areas
 

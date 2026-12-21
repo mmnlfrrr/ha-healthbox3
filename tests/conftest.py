@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, PropertyMock, patch
 
 import pytest
 from homeassistant.const import CONF_API_KEY, CONF_HOST
@@ -55,6 +55,22 @@ def mock_coordinator_discover_broadcast():
         AsyncMock(return_value=[]),
     ) as mock:
         yield mock
+
+
+@pytest.fixture
+def entity_registry_enabled_by_default():
+    """Register every entity enabled, the ones off by default included.
+
+    Home Assistant core's own fixture of this name, which the custom
+    component plugin does not ship: tests of the installation constants
+    (symbol, valve port, duct model...) need them registered to read them.
+    """
+    with patch(
+        "homeassistant.helpers.entity.Entity.entity_registry_enabled_default",
+        new_callable=PropertyMock,
+        return_value=True,
+    ):
+        yield
 
 
 @pytest.fixture
