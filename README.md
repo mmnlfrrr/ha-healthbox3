@@ -460,6 +460,15 @@ actions:
       preset_mode: "30 min"
 ```
 
+Give the boost a **fixed duration**, as above, rather than stopping it when
+the humidity falls back under a threshold. Observed on real hardware: while
+a room is boosting, the humidity the unit reports for it drops sharply -
+around 45 % in a bathroom that is actually above 80 % - and jumps back to
+the real figure about 30 seconds after the boost ends. An automation that
+stops the boost on "humidity below X" therefore sees the room as dry, stops
+it, sees the humidity again, restarts it, and oscillates on and off every
+few minutes for as long as the room is wet.
+
 **Boost every room at once when the whole-house air quality index gets
 bad** - a real use for `Boost all`'s single shared level/duration rather
 than triggering each room separately:
