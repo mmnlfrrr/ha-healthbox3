@@ -629,6 +629,10 @@ class Healthbox3RoomSymbolSensor(Healthbox3Entity, SensorEntity):
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # A constant of the installation, not something to watch: off by
+    # default on a new install. Home Assistant applies that only when the
+    # entity is first registered, so an existing one stays as it is.
+    _attr_entity_registry_enabled_default = False
     _attr_translation_key = "room_symbol"
 
     def __init__(
@@ -695,6 +699,10 @@ class Healthbox3RoomLegislationCodeSensor(Healthbox3Entity, SensorEntity):
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # A constant of the installation, not something to watch: off by
+    # default on a new install. Home Assistant applies that only when the
+    # entity is first registered, so an existing one stays as it is.
+    _attr_entity_registry_enabled_default = False
     _attr_translation_key = "room_legislation_code"
 
     def __init__(
@@ -743,6 +751,10 @@ class Healthbox3RoomValvePortSensor(_Healthbox3RoomValueSensor):
 
     _attr_state_class = None
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # A constant of the installation, not something to watch: off by
+    # default on a new install. Home Assistant applies that only when the
+    # entity is first registered, so an existing one stays as it is.
+    _attr_entity_registry_enabled_default = False
     _attr_translation_key = "room_valve_port"
     _unique_id_suffix = "valve_port"
 
@@ -760,6 +772,10 @@ class _Healthbox3RoomDuctSensor(_Healthbox3RoomValueSensor):
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # A constant of the installation, not something to watch: off by
+    # default on a new install. Home Assistant applies that only when the
+    # entity is first registered, so an existing one stays as it is.
+    _attr_entity_registry_enabled_default = False
 
     def _duct_value(self, port: int, device: DeviceTelemetry) -> float | None:
         raise NotImplementedError
@@ -800,6 +816,10 @@ class Healthbox3RoomValvePressureSensor(_Healthbox3RoomValueSensor):
     _unique_id_suffix = "valve_pressure"
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # A constant of the installation, not something to watch: off by
+    # default on a new install. Home Assistant applies that only when the
+    # entity is first registered, so an existing one stays as it is.
+    _attr_entity_registry_enabled_default = False
 
     @override
     def _room_value(self, room: Room) -> float | None:

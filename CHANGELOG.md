@@ -24,6 +24,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`Good`, `Moderate`...) is now worked out from the rounded index, so
   an index displayed as 40.0 can no longer be labelled by the 40.04
   behind it.
+- **The installation constants are disabled by default on a new
+  installation.** Each room's symbol, legislation code, valve port,
+  valve pressure and duct conductance, and the unit's duct network
+  pressure, exhaust pressure, outlet conductance and network leakage
+  describe how the unit was installed and calibrated, not what it is
+  doing - nine rows per room and unit to scroll past. They are still
+  registered and can be enabled from their entity settings. An existing
+  installation keeps them enabled; Home Assistant applies the default
+  only when an entity is first created.
+- **`Duct network pressure` is a diagnostic entity**, like the exhaust
+  and valve pressures beside it. It moves to the device page's
+  Diagnostic section on existing installations too; its entity id, its
+  history and any card using it are unchanged.
 
 ## [0.3.5] - 2026-12-20
 
