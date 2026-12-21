@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 import json
 import logging
-from typing import Any, override
+from typing import Any, overload, override
 
 import aiohttp
 
@@ -780,6 +780,34 @@ def as_float(value: bool | float | str | None) -> float | None:
     theoretical, type mismatch here is worth handling the same way.
     """
     return value if isinstance(value, float) else None
+
+
+@overload
+def round_reading(value: float | None, digits: int | None) -> float | None: ...
+@overload
+def round_reading(
+    value: bool | float | str | None, digits: int | None
+) -> bool | float | str | None: ...
+def round_reading(
+    value: bool | float | str | None, digits: int | None
+) -> bool | float | str | None:
+    """Round a float reading to `digits` decimals; pass anything else through.
+
+    The device reports its readings with every digit of its own
+    arithmetic (a humidity of 43.1250476844434, a power of
+    8.06246587382937). suggested_display_precision only shapes the
+    frontend's formatting: the state, the recorder and every template
+    reading it would carry all of them, and each meaningless wobble in the
+    13th decimal is a new state to store. Rounded here, at the entity,
+    so the duct model and every other calculation keep full precision.
+
+    Only floats are rounded: a bool, a string, an int (a port number) or
+    None goes through untouched, and so does everything when `digits` is
+    None.
+    """
+    if digits is None or not isinstance(value, float):
+        return value
+    return round(value, digits)
 
 
 def room_valve_port(room: Room) -> int | None:

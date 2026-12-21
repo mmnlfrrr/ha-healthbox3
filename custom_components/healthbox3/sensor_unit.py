@@ -42,10 +42,13 @@ from .api import (
     Sensor,
     as_float,
     categorize_aqi_quality,
+    round_reading,
 )
 from .aeraulic import exhaust_pressure, network_pressure
 from .const import (
     AIRFLOW_DISPLAY_PRECISION,
+    AIRFLOW_ROUND_DIGITS,
+    AQI_ROUND_DIGITS,
     CONDUCTANCE_UNIT,
     ENERGY_MAX_GAP_SECONDS,
     SENSOR_TYPE_GLOBAL_AQI,
@@ -71,6 +74,8 @@ class DeviceSensorMeta:
     device_class: SensorDeviceClass | None
     native_unit_of_measurement: str | None
     suggested_display_precision: int
+    # Decimals the published value is rounded to - see api.round_reading.
+    round_digits: int
     entity_category: EntityCategory | None = None
 
 
@@ -91,6 +96,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.WATT,
         suggested_display_precision=1,
+        round_digits=2,
     ),
     DeviceSensorMeta(
         translation_key="fan_power",
@@ -98,6 +104,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.WATT,
         suggested_display_precision=1,
+        round_digits=2,
     ),
     DeviceSensorMeta(
         translation_key="fan_airflow",
@@ -105,6 +112,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         device_class=SensorDeviceClass.VOLUME_FLOW_RATE,
         native_unit_of_measurement=UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR,
         suggested_display_precision=0,
+        round_digits=AIRFLOW_ROUND_DIGITS,
     ),
     DeviceSensorMeta(
         translation_key="fan_speed",
@@ -112,6 +120,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         device_class=None,
         native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
         suggested_display_precision=0,
+        round_digits=0,
     ),
     DeviceSensorMeta(
         translation_key="fan_voltage",
@@ -119,6 +128,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         device_class=SensorDeviceClass.VOLTAGE,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         suggested_display_precision=2,
+        round_digits=2,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     DeviceSensorMeta(
@@ -127,6 +137,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         device_class=SensorDeviceClass.PRESSURE,
         native_unit_of_measurement=UnitOfPressure.PA,
         suggested_display_precision=1,
+        round_digits=1,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     DeviceSensorMeta(
@@ -135,6 +146,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         device_class=None,
         native_unit_of_measurement=CONDUCTANCE_UNIT,
         suggested_display_precision=1,
+        round_digits=2,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     DeviceSensorMeta(
@@ -143,6 +155,7 @@ DEVICE_SENSOR_META: tuple[DeviceSensorMeta, ...] = (
         device_class=None,
         native_unit_of_measurement=CONDUCTANCE_UNIT,
         suggested_display_precision=2,
+        round_digits=2,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
 )
@@ -188,7 +201,7 @@ class Healthbox3GlobalAqiSensor(Healthbox3Entity, SensorEntity):
         sensor = self._find_sensor()
         if sensor is None or "index" not in sensor.parameters:
             return None
-        return sensor.parameters["index"].value
+        return round_reading(sensor.parameters["index"].value, AQI_ROUND_DIGITS)
 
     @property
     @override
@@ -210,7 +223,9 @@ class Healthbox3GlobalAqiSensor(Healthbox3Entity, SensorEntity):
         index = sensor.parameters.get("index")
         aqi_value = as_float(index.value) if index is not None else None
         if aqi_value is not None:
-            attributes["qualification"] = categorize_aqi_quality(aqi_value)
+            attributes["qualification"] = categorize_aqi_quality(
+                round(aqi_value, AQI_ROUND_DIGITS)
+            )
         return attributes or None
 
 
@@ -262,7 +277,10 @@ class Healthbox3GlobalAqiLevelSensor(Healthbox3Entity, SensorEntity):
             return None
         index = sensor.parameters.get("index")
         aqi_value = as_float(index.value) if index is not None else None
-        return categorize_aqi_quality(aqi_value) if aqi_value is not None else None
+        if aqi_value is None:
+            return None
+        # Banded from the value the numeric sensor shows - see the room's.
+        return categorize_aqi_quality(round(aqi_value, AQI_ROUND_DIGITS))
 
 
 class Healthbox3GlobalVentilationLevelSensor(Healthbox3Entity, SensorEntity):
@@ -300,7 +318,9 @@ class Healthbox3GlobalVentilationLevelSensor(Healthbox3Entity, SensorEntity):
     def native_value(self) -> float | None:
         """Return the current whole-house ventilation level."""
         decision = self.coordinator.data.decision
-        return decision.global_ventilation_level if decision is not None else None
+        if decision is None:
+            return None
+        return round_reading(decision.global_ventilation_level, AIRFLOW_ROUND_DIGITS)
 
 
 class _Healthbox3ModelledPressureSensor(Healthbox3Entity, SensorEntity):
@@ -345,7 +365,7 @@ class Healthbox3NetworkPressureSensor(_Healthbox3ModelledPressureSensor):
     def native_value(self) -> float | None:
         """Return the exhaust duct plus the worst branch."""
         data = self.coordinator.data
-        return network_pressure(data.healthbox, data.device)
+        return round_reading(network_pressure(data.healthbox, data.device), 1)
 
 
 class Healthbox3ExhaustPressureSensor(_Healthbox3ModelledPressureSensor):
@@ -360,7 +380,7 @@ class Healthbox3ExhaustPressureSensor(_Healthbox3ModelledPressureSensor):
     def native_value(self) -> float | None:
         """Return the whole installation's flow over the outlet conductance."""
         data = self.coordinator.data
-        return exhaust_pressure(data.healthbox, data.device)
+        return round_reading(exhaust_pressure(data.healthbox, data.device), 1)
 
 
 class Healthbox3ConnectionTypeSensor(Healthbox3Entity, SensorEntity):
@@ -489,7 +509,9 @@ class Healthbox3DeviceSensor(Healthbox3Entity, SensorEntity):
     def native_value(self) -> float | None:
         """Return this sensor's reading from the latest telemetry."""
         device = self.coordinator.data.device
-        return self._meta.value_fn(device) if device is not None else None
+        if device is None:
+            return None
+        return round_reading(self._meta.value_fn(device), self._meta.round_digits)
 
 
 class Healthbox3WifiStatusSensor(Healthbox3Entity, SensorEntity):

@@ -670,3 +670,43 @@ async def test_room_humidity_is_rounded_to_one_decimal(
     state = hass.states.get("sensor.healthbox_toilet_humidity")
     assert state is not None
     assert state.state == "43.1"
+
+
+async def test_room_readings_are_rounded_and_aqi_banded_from_the_rounded_value(
+    hass, mock_api_client, v2_data_raw, boost_status
+):
+    """Readings carry a useful precision, not the device's every digit.
+
+    The AQI is banded from the value it is published at: 40.04 shows as
+    40.0, which is "good" - the 40.04 behind it would have said
+    "moderate", contradicting the number next to it.
+    """
+    raw = copy.deepcopy(v2_data_raw)
+
+    def parameters(room: str, sensor_type: str) -> dict:
+        return next(
+            s for s in raw["room"][room]["sensor"] if s["type"] == sensor_type
+        )["parameter"]
+
+    parameters("1", "indoor temperature")["temperature"]["value"] = 21.0499999999
+    parameters("1", "indoor volatile organic compounds")["concentration"][
+        "value"
+    ] = 513.040000000001
+    parameters("1", "indoor air quality index")["index"]["value"] = 40.0400000001
+    parameters("3", "indoor CO2")["concentration"]["value"] = 612.5000000003
+    data = api_mod._parse_v2_data(raw)
+    await setup_integration(
+        hass,
+        mock_api_client,
+        serial=data.serial,
+        healthbox_data=data,
+        boost_status=boost_status,
+    )
+
+    assert hass.states.get("sensor.healthbox_toilet_temperature").state == "21.0"
+    assert hass.states.get("sensor.healthbox_toilet_voc").state == "513.0"
+    assert hass.states.get("sensor.healthbox_guest_room_co2").state == "613.0"
+    aqi = hass.states.get("sensor.healthbox_toilet_air_quality_index")
+    assert aqi.state == "40.0"
+    assert aqi.attributes["qualification"] == "good"
+    assert hass.states.get("sensor.healthbox_toilet_aqi_level").state == "good"

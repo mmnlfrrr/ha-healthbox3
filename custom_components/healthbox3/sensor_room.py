@@ -35,12 +35,15 @@ from .api import (
     as_float,
     categorize_aqi_quality,
     room_legislation_code,
+    round_reading,
     room_symbol,
     room_valve_port,
 )
 from .aeraulic import room_nominal_flow, valve_pressure
 from .const import (
     AIRFLOW_DISPLAY_PRECISION,
+    AIRFLOW_ROUND_DIGITS,
+    AQI_ROUND_DIGITS,
     CONDUCTANCE_UNIT,
     SENSOR_TYPE_AQI,
     SENSOR_TYPE_CO2,
@@ -72,10 +75,8 @@ class RoomSensorMeta:
     device_class: SensorDeviceClass | None
     native_unit_of_measurement: str | None
     suggested_display_precision: int
-    # Decimals the published value itself is rounded to, or None to pass
-    # it through as the device sends it. suggested_display_precision only
-    # shapes the frontend's own formatting; templates, the history export
-    # and cards that read the raw state still get every digit.
+    # Decimals the published value itself is rounded to - see
+    # api.round_reading.
     round_digits: int | None = None
 
 
@@ -86,6 +87,7 @@ ROOM_SENSOR_META: dict[str, RoomSensorMeta] = {
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         suggested_display_precision=1,
+        round_digits=1,
     ),
     SENSOR_TYPE_HUMIDITY: RoomSensorMeta(
         translation_key="room_humidity",
@@ -104,6 +106,7 @@ ROOM_SENSOR_META: dict[str, RoomSensorMeta] = {
         device_class=SensorDeviceClass.CO2,
         native_unit_of_measurement=UnitOfRatio.PARTS_PER_MILLION,
         suggested_display_precision=0,
+        round_digits=0,
     ),
     SENSOR_TYPE_VOC: RoomSensorMeta(
         translation_key="room_voc",
@@ -116,6 +119,7 @@ ROOM_SENSOR_META: dict[str, RoomSensorMeta] = {
         device_class=SensorDeviceClass.VOLATILE_ORGANIC_COMPOUNDS_PARTS,
         native_unit_of_measurement=UnitOfRatio.PARTS_PER_MILLION,
         suggested_display_precision=0,
+        round_digits=0,
     ),
     SENSOR_TYPE_AQI: RoomSensorMeta(
         translation_key="room_aqi",
@@ -126,6 +130,7 @@ ROOM_SENSOR_META: dict[str, RoomSensorMeta] = {
         device_class=None,
         native_unit_of_measurement=None,
         suggested_display_precision=1,
+        round_digits=AQI_ROUND_DIGITS,
     ),
 }
 
@@ -368,14 +373,9 @@ class Healthbox3RoomSensor(Healthbox3Entity, SensorEntity):
             return None
         for key in self._meta.parameter_keys:
             if key in sensor.parameters:
-                value = sensor.parameters[key].value
-                if (
-                    self._meta.round_digits is not None
-                    and isinstance(value, (int, float))
-                    and not isinstance(value, bool)
-                ):
-                    return round(value, self._meta.round_digits)
-                return value
+                return round_reading(
+                    sensor.parameters[key].value, self._meta.round_digits
+                )
         return None
 
     @property
@@ -397,7 +397,9 @@ class Healthbox3RoomSensor(Healthbox3Entity, SensorEntity):
         index = sensor.parameters.get("index")
         aqi_value = as_float(index.value) if index is not None else None
         if aqi_value is not None:
-            attributes["qualification"] = categorize_aqi_quality(aqi_value)
+            attributes["qualification"] = categorize_aqi_quality(
+                round(aqi_value, AQI_ROUND_DIGITS)
+            )
         return attributes or None
 
 
@@ -459,7 +461,11 @@ class Healthbox3RoomAqiLevelSensor(Healthbox3Entity, SensorEntity):
             return None
         index = sensor.parameters.get("index")
         aqi_value = as_float(index.value) if index is not None else None
-        return categorize_aqi_quality(aqi_value) if aqi_value is not None else None
+        if aqi_value is None:
+            return None
+        # Banded from the value the numeric sensor shows, so a reading
+        # published as 40.0 can't be labelled by the 39.96 behind it.
+        return categorize_aqi_quality(round(aqi_value, AQI_ROUND_DIGITS))
 
 
 class Healthbox3RoomAirflowSensor(Healthbox3Entity, SensorEntity):
@@ -509,7 +515,7 @@ class Healthbox3RoomAirflowSensor(Healthbox3Entity, SensorEntity):
         room = self._find_room()
         if room is None:
             return None
-        return _room_airflow_percentage(room)
+        return round_reading(_room_airflow_percentage(room), AIRFLOW_ROUND_DIGITS)
 
 
 class _Healthbox3RoomValueSensor(Healthbox3Entity, SensorEntity):
@@ -524,6 +530,9 @@ class _Healthbox3RoomValueSensor(Healthbox3Entity, SensorEntity):
     # subclass has to be able to say so by setting None.
     _attr_state_class: SensorStateClass | None = SensorStateClass.MEASUREMENT
     _unique_id_suffix: str
+    # Decimals the published value is rounded to - see api.round_reading.
+    # None leaves it as computed (the valve port is an int anyway).
+    _round_digits: int | None = None
 
     def __init__(
         self,
@@ -559,7 +568,9 @@ class _Healthbox3RoomValueSensor(Healthbox3Entity, SensorEntity):
     def native_value(self) -> float | None:
         """Return the value for this room, if reported."""
         room = self._find_room()
-        return self._room_value(room) if room is not None else None
+        if room is None:
+            return None
+        return round_reading(self._room_value(room), self._round_digits)
 
 
 class Healthbox3RoomAirflowRateSensor(_Healthbox3RoomValueSensor):
@@ -574,6 +585,7 @@ class Healthbox3RoomAirflowRateSensor(_Healthbox3RoomValueSensor):
     _attr_device_class = SensorDeviceClass.VOLUME_FLOW_RATE
     _attr_native_unit_of_measurement = UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR
     _attr_suggested_display_precision = 1
+    _round_digits = AIRFLOW_ROUND_DIGITS
     _unique_id_suffix = "airflow_rate"
 
     @override
@@ -594,6 +606,7 @@ class Healthbox3RoomNominalAirflowSensor(_Healthbox3RoomValueSensor):
     _attr_native_unit_of_measurement = UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR
     _attr_suggested_display_precision = 0
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _round_digits = AIRFLOW_ROUND_DIGITS
     _unique_id_suffix = "nominal_airflow"
 
     @override
@@ -783,6 +796,7 @@ class Healthbox3RoomValvePressureSensor(_Healthbox3RoomValueSensor):
     _attr_device_class = SensorDeviceClass.PRESSURE
     _attr_native_unit_of_measurement = UnitOfPressure.PA
     _attr_suggested_display_precision = 1
+    _round_digits = 1
     _unique_id_suffix = "valve_pressure"
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -805,6 +819,7 @@ class Healthbox3RoomConductanceSensor(_Healthbox3RoomDuctSensor):
     _attr_translation_key = "room_conductance"
     _attr_native_unit_of_measurement = CONDUCTANCE_UNIT
     _attr_suggested_display_precision = 2
+    _round_digits = 2
     _unique_id_suffix = "conductance"
 
     @override
