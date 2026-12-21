@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Every numeric reading is published at a useful precision.** The
+  device reports its figures with every digit of its own arithmetic -
+  `513.040000000001` ppm of VOC, an AQI of `40.8119658119658`, a power
+  of `8.06246587382937` W - and they reached the state as-is: templates,
+  the history export, cards reading the raw value and the recorder all
+  carried them, and each wobble in the 13th decimal was a new state to
+  store every 30 seconds. They are now rounded where they are published:
+  temperature, AQI, airflow and pressures to 0.1, CO2 and VOC to whole
+  ppm, power and conductances to 0.01. Humidity was already rounded in
+  0.3.5. Same entities, units and long-term statistics; what Home
+  Assistant displays by default does not change.
+- **An AQI level always matches the AQI shown beside it.** The level
+  (`Good`, `Moderate`...) is now worked out from the rounded index, so
+  an index displayed as 40.0 can no longer be labelled by the 40.04
+  behind it.
+
 ## [0.3.5] - 2026-12-20
 
 ### Fixed

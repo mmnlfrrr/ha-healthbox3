@@ -1123,3 +1123,22 @@ def test_room_names_have_stray_whitespace_tidied(parse, v1_data_raw, v2_data_raw
     data = getattr(api_mod, parse)(raw)
 
     assert data.rooms[0].name == "Toilettes du haut"
+
+
+@pytest.mark.parametrize(
+    ("value", "digits", "expected"),
+    [
+        (43.1250476844434, 1, 43.1),
+        (8.06246587382937, 2, 8.06),
+        (513.040000000001, 0, 513.0),
+        (12.34, None, 12.34),  # no rounding asked for
+        (3, 1, 3),  # an int (a port number) is left alone
+        (True, 1, True),  # so is a bool, though it is an int too
+        ("health", 1, "health"),
+        (None, 1, None),
+    ],
+)
+def test_round_reading(value, digits, expected):
+    result = api_mod.round_reading(value, digits)
+    assert result == expected
+    assert type(result) is type(expected)

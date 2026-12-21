@@ -23,6 +23,11 @@ ROOM_DEVICE_NAME = f"{DEVICE_NAME_PREFIX} - {{room}}"
 # Airflow is reported to the tenth of a m3/h but is nowhere near that
 # stable; a whole number is what the Renson app shows too.
 AIRFLOW_DISPLAY_PRECISION = 0
+# Decimals the published values themselves are rounded to - see
+# api.round_reading. Kept at or finer than the display precision beside
+# them, so rounding never shows a coarser number than before.
+AIRFLOW_ROUND_DIGITS = 1
+AQI_ROUND_DIGITS = 1
 
 DEFAULT_SCAN_INTERVAL = timedelta(seconds=30)
 

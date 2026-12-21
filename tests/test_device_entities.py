@@ -63,22 +63,24 @@ async def test_device_sensors_report_telemetry(
         device=device_telemetry,
     )
 
+    # Published rounded (see api.round_reading); the full-precision duct
+    # model figures are checked against Renson's own in test_aeraulic.py.
     expected = {
-        "device_power": 11.2413056807,
-        "fan_power": 6.2013056807,
-        "fan_airflow": 151.2005690344,
-        "fan_speed": 570.0,
-        "fan_voltage": 3.36,
-        "fan_pressure": 31.4086103698,
-        "network_pressure": 61.7595832219,
-        "exhaust_pressure": 27.5602313830,
-        "outlet_conductance": 43.8113268601,
-        "network_leak": 0.5940844877,
+        "device_power": "11.24",  # 11.2413056807
+        "fan_power": "6.2",  # 6.2013056807
+        "fan_airflow": "151.2",  # 151.2005690344
+        "fan_speed": "570.0",
+        "fan_voltage": "3.36",
+        "fan_pressure": "31.4",  # 31.4086103698
+        "network_pressure": "61.8",  # 61.7595832219
+        "exhaust_pressure": "27.6",  # 27.5602313830
+        "outlet_conductance": "43.81",  # 43.8113268601
+        "network_leak": "0.59",  # 0.5940844877
     }
     for suffix, value in expected.items():
         state = _state(hass, "sensor", v2_data.serial, suffix)
         assert state is not None, f"{suffix} entity was not created"
-        assert float(state.state) == pytest.approx(value), suffix
+        assert state.state == value, suffix
 
 
 async def test_device_sensors_unavailable_when_device_fetch_failed(
@@ -155,8 +157,8 @@ async def test_room_duct_sensors_map_through_the_valve_port(
 
     pressure = _state(hass, "sensor", v2_data.serial, "room1_valve_pressure")
     conductance = _state(hass, "sensor", v2_data.serial, "room1_conductance")
-    assert float(pressure.state) == pytest.approx(34.1993518389)
-    assert float(conductance.state) == pytest.approx(5.1299410471)
+    assert pressure.state == "34.2"  # 34.1993518389, rounded to 0.1 Pa
+    assert conductance.state == "5.13"  # 5.1299410471
 
 
 async def test_room_duct_sensors_not_created_without_a_valve_parameter(
